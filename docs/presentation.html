@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Presentation — Controlled File Security Simulator</title>
+<style>
+  :root{
+    --bg:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+    --accent:#338ced; --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d;
+    --border:rgba(255,255,255,0.12);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;}
+  .slide{position:absolute;inset:0;display:none;flex-direction:column;
+    justify-content:center;padding:6vh 9vw;animation:fade .25s ease;}
+  .slide.active{display:flex;}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  h1{font-size:clamp(28px,4.4vw,56px);margin:0 0 10px;line-height:1.1;}
+  h2{font-size:clamp(22px,3vw,38px);margin:0 0 24px;color:var(--accent);}
+  p,li{font-size:clamp(15px,1.8vw,23px);line-height:1.5;color:var(--ink);}
+  .sub{color:var(--ink2);font-size:clamp(15px,2vw,24px);}
+  ul{margin:8px 0;padding-left:1.2em;} li{margin:10px 0;}
+  .kv{color:var(--ink2);} .hl{color:var(--accent);font-weight:600;}
+  .good{color:var(--good);font-weight:600;} .warn{color:var(--warn);} .crit{color:var(--crit);}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 36px;margin-top:8px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 24px;}
+  .card h3{margin:0 0 8px;font-size:clamp(16px,2vw,24px);}
+  .pill{display:inline-block;background:var(--surface);border:1px solid var(--border);
+    border-radius:20px;padding:4px 12px;font-size:14px;color:var(--ink2);margin:3px 4px 0 0;}
+  code,.mono{font-family:"Cascadia Code",Consolas,monospace;background:var(--surface);
+    border:1px solid var(--border);border-radius:6px;padding:2px 7px;font-size:.9em;}
+  pre{background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:18px 22px;overflow:auto;font-size:clamp(13px,1.5vw,18px);line-height:1.6;}
+  .tiles{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;}
+  .tile{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    padding:18px 26px;min-width:140px;}
+  .tile .v{font-size:clamp(26px,4vw,44px);font-weight:700;}
+  .tile .l{color:var(--ink2);font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin-top:4px;}
+  .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:clamp(14px,1.7vw,20px);}
+  .flow .step{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 16px;}
+  .flow .arr{color:var(--accent);font-weight:700;}
+  footer{position:fixed;bottom:16px;left:0;right:0;display:flex;justify-content:space-between;
+    padding:0 28px;color:var(--ink2);font-size:13px;}
+  .bar{position:fixed;top:0;left:0;height:3px;background:var(--accent);transition:width .25s;}
+  .hint{color:var(--ink2);font-size:13px;}
+
+  /* ---- Print / PDF export: every slide on its own 16:9 page ---- */
+  @media print{
+    @page{ size:13.333in 7.5in; margin:0; }
+    html,body{height:auto;overflow:visible;background:var(--bg);
+      -webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact;}
+    .slide{position:relative !important;inset:auto;display:flex !important;
+      width:100%;height:7.5in;page-break-after:always;break-after:page;
+      animation:none;}
+    .slide:last-child{page-break-after:auto;break-after:auto;}
+    .bar,footer,.hint{display:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+
+<!-- 1 Title -->
+<section class="slide active">
+  <h1>Controlled File Security, Access Control & Recovery Simulator</h1>
+  <p class="sub">An academic demonstration of file-security, cryptography, monitoring and verified recovery — on synthetic data, inside an isolated VM.</p>
+  <div style="margin-top:28px">
+    <span class="pill">Python 3.11+</span><span class="pill">AES-256-GCM / Fernet</span>
+    <span class="pill">SHA-256 integrity</span><span class="pill">Sandboxed</span>
+    <span class="pill">Fully reversible</span>
+  </div>
+  <p class="hint" style="margin-top:40px">Use → / ← arrow keys (or Space) to navigate · F for fullscreen</p>
+</section>
+
+<!-- 2 Problem & Objective -->
+<section class="slide">
+  <h2>Problem & Objective</h2>
+  <p><span class="hl">Goal:</span> build a controlled binary that <em>demonstrates</em> file-security behaviour — discovery, encryption, security-event monitoring and recovery — the way a defender must understand it, <span class="good">without any real-world harm</span>.</p>
+  <ul>
+    <li>Operates <span class="hl">exclusively on synthetic, application-generated data</span></li>
+    <li>Everything confined to a single sandbox directory</li>
+    <li>Originals preserved; every action reversible and verifiable</li>
+    <li>Runs inside an isolated VM with a pre-experiment snapshot</li>
+  </ul>
+</section>
+
+<!-- 3 Safety first -->
+<section class="slide">
+  <h2>Safety-First Design</h2>
+  <div class="grid">
+    <div class="card"><h3>🔒 Sandbox jail</h3><p>Every path validated by <code>SandboxGuard</code>. Anything outside <code>lab_workspace/</code> is rejected — no drive walking, no traversal.</p></div>
+    <div class="card"><h3>📄 Originals preserved</h3><p>Encryption writes <em>separate</em> <code>.enc</code> copies. Source files are never modified or deleted.</p></div>
+    <div class="card"><h3>🧪 Mock-only events</h3><p>Security events are journal entries. No real backup, registry or security tool is touched.</p></div>
+    <div class="card"><h3>🔑 No keys in logs</h3><p>Logs store a non-reversible key <em>identifier</em> only, never key material.</p></div>
+  </div>
+</section>
+
+<!-- 4 Architecture -->
+<section class="slide">
+  <h2>Architecture</h2>
+  <pre>                    ┌───────────┐
+                    │  cli.py   │   ← single entry point
+                    └─────┬─────┘
+     ┌──────────┬─────────┼──────────┬───────────┐
+     ▼          ▼         ▼          ▼           ▼
+  setup_env  discovery  demo_engine events_sim  recovery/recover.py
+     │          │          │          │            │
+     └──────────┴────┬─────┴──────────┴────────────┘
+                     ▼
+   common/  →  paths (SandboxGuard) · config · crypto · logutil
+                     ▼
+              lab_workspace/   (the sandbox)</pre>
+  <p class="sub">Modules coordinated by a CLI; all share common services and the sandbox guard.</p>
+</section>
+
+<!-- 5 Tech stack -->
+<section class="slide">
+  <h2>Technology Stack</h2>
+  <div class="grid">
+    <div class="card"><h3>Language</h3><p>Python 3.11+ — cross-platform (Windows/Linux VM)</p></div>
+    <div class="card"><h3>Cryptography</h3><p><code>cryptography</code>: AES-256-GCM (authenticated) & Fernet</p></div>
+    <div class="card"><h3>Integrity</h3><p><code>hashlib</code> SHA-256 for manifest & recovery verification</p></div>
+    <div class="card"><h3>Tooling</h3><p>PyYAML · rich CLI · pytest · PyInstaller (standalone exe)</p></div>
+  </div>
+</section>
+
+<!-- 6 Module map -->
+<section class="slide">
+  <h2>Modules ↔ Requirements</h2>
+  <div class="grid">
+    <div class="card"><h3>§1 Environment</h3><p>Synthetic data generator + manifest (SHA-256)</p></div>
+    <div class="card"><h3>§2 Discovery</h3><p>Read-only host/OS/user/drive/permission/file stats</p></div>
+    <div class="card"><h3>§3 + §6 Demo + Logging</h3><p>Encrypt to <code>.enc</code> copies; structured JSONL logs</p></div>
+    <div class="card"><h3>§5 Events</h3><p>Mock security-event journal (simulated only)</p></div>
+    <div class="card"><h3>§4 Config</h3><p>Algorithm, categories, thresholds, excluded paths, IDs</p></div>
+    <div class="card"><h3>§7 Recovery</h3><p>Separate exe: decrypt → rebuild → SHA-256 verify → report</p></div>
+  </div>
+</section>
+
+<!-- 7 Live demo flow -->
+<section class="slide">
+  <h2>Live Demo Flow</h2>
+  <div class="flow">
+    <span class="step">setup</span><span class="arr">→</span>
+    <span class="step">discover</span><span class="arr">→</span>
+    <span class="step">demo</span><span class="arr">→</span>
+    <span class="step">events</span><span class="arr">→</span>
+    <span class="step">recover</span><span class="arr">→</span>
+    <span class="step">dashboard</span>
+  </div>
+  <pre>python -m src.cli all          # setup → demo → events → recover → dashboard
+python -m recovery.recover     # standalone recovery utility
+python -m pytest               # test suite
+# open lab_workspace\dashboard.html</pre>
+  <p class="sub">The <code>dashboard.html</code> visualises logs, events and recovery — offline.</p>
+</section>
+
+<!-- 8 Results -->
+<section class="slide">
+  <h2>Results</h2>
+  <div class="tiles">
+    <div class="tile"><div class="v">20</div><div class="l">Synthetic files</div></div>
+    <div class="tile"><div class="v">20</div><div class="l">Encrypted</div></div>
+    <div class="tile"><div class="v good">20</div><div class="l">Recovered & verified</div></div>
+    <div class="tile"><div class="v good">0</div><div class="l">Failures</div></div>
+    <div class="tile"><div class="v good">8/8</div><div class="l">Tests passed</div></div>
+  </div>
+  <ul>
+    <li><span class="good">100% recovery</span> with SHA-256 integrity match on every file</li>
+    <li>Originals byte-identical after the demonstration (verified by test)</li>
+    <li>No raw keys in logs (verified by test)</li>
+  </ul>
+</section>
+
+<!-- 9 Safety guarantees -->
+<section class="slide">
+  <h2>What this project does NOT do</h2>
+  <ul>
+    <li>❌ No modification of personal or system files</li>
+    <li>❌ No privilege escalation</li>
+    <li>❌ No network activity or propagation</li>
+    <li>❌ No interference with security software or real backups</li>
+    <li>❌ No arbitrary-directory encryption</li>
+    <li class="good">✅ Synthetic-only · sandboxed · reversible · verifiable</li>
+  </ul>
+</section>
+
+<!-- 10 Close -->
+<section class="slide">
+  <h1>Thank you</h1>
+  <p class="sub">Controlled File Security, Access Control & Recovery Simulator</p>
+  <p>Deliverables: source code · standalone executables · config interface · activity logs · recovery utility · test cases · dashboard · documentation.</p>
+  <p class="hint" style="margin-top:28px">Questions?</p>
+</section>
+
+<footer>
+  <span>Controlled File Security Simulator</span>
+  <span id="count"></span>
+</footer>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  let i=0;
+  function show(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+    document.getElementById('count').textContent=`${i+1} / ${slides.length}`;
+    document.getElementById('bar').style.width=((i+1)/slides.length*100)+'%';
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){show(i+1);e.preventDefault();}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){show(i-1);}
+    else if(e.key==='Home'){show(0);}
+    else if(e.key==='End'){show(slides.length-1);}
+    else if(e.key.toLowerCase()==='f'){
+      if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+  });
+  document.addEventListener('click',e=>{ if(!e.target.closest('a')) show(i+1); });
+  show(0);
+</script>
+</body>
+</html>

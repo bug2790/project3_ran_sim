@@ -1,0 +1,15 @@
+# Sandbox runtime workspace (generated synthetic data, outputs, logs)
+lab_workspace/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.spec
+.venv/
+venv/
+
+# Unrelated reference material (another project)
+reports/reference/

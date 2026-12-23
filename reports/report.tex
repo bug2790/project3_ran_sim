@@ -1,0 +1,459 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=0.82in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black,citecolor=blue!55!black}
+\graphicspath{{./}}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\arraystretch}{1.15}
+
+\definecolor{navy}{HTML}{203A5B}
+\definecolor{pale}{HTML}{EAF1F7}
+\definecolor{amber}{HTML}{F6E7CC}
+\definecolor{rose}{HTML}{F5E3E3}
+\definecolor{codebg}{HTML}{F5F7FA}
+\definecolor{good}{HTML}{0A7D1C}
+
+% ---- JSON / code listing style ----
+\lstdefinestyle{block}{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{navy!30},
+  framesep=5pt,
+  xleftmargin=4pt,
+  columns=fullflexible,
+  keepspaces=true,
+}
+\lstset{style=block}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{Controlled File Security, Access Control and Recovery Simulator}\newline
+\large An Academic Demonstration of Ransomware-Class Behaviour in an Isolated, Synthetic Environment}
+\author{\small \textit{[Add author / team name(s)]}}
+\date{\today}
+
+\begin{document}
+\newgeometry{left=0.82in,right=0.82in,top=0.30in,bottom=0.82in}
+\maketitle
+
+\begin{abstract}
+This report describes the design, implementation, and evaluation of a controlled
+simulator that demonstrates the behaviour of file-encrypting (``ransomware-class'')
+software in a fully safe, academic setting. The tool performs read-only system
+discovery, authenticated cryptographic transformation of application-generated
+\emph{synthetic} sample data, mock security-event monitoring, structured activity
+logging, an on-screen encryption notice, and a separate verified recovery utility.
+Every operation is confined to a single sandbox directory and touches only synthetic
+data: no personal or system files are modified, there is no network activity, and the
+whole process is reversible and verified with SHA-256 checksums. The project is written
+in Python and was exercised inside an isolated virtual machine. The automated test suite
+passes in full (8 of 8), and the recovery utility restored and verified 100\% of the
+encrypted samples with zero failures. The report sets out the data requirements, the
+software architecture, the safety controls that make the demonstration harmless, and
+the results captured from a complete run.
+\end{abstract}
+
+\begingroup
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
+\restoregeometry
+\newpage
+
+% ======================================================================
+\section{Introduction}
+% ======================================================================
+Understanding how file-encrypting malware behaves is essential for defenders: how it
+discovers a host, selects files, transforms them, records its activity, and presents a
+notice to the victim. Studying that behaviour safely requires a \emph{controlled}
+environment in which the mechanics can be observed without any of the harm. This project
+builds exactly such an environment --- a simulator that reproduces the \emph{behaviour and
+structure} of this class of software while operating only on synthetic data inside a
+disposable, isolated virtual machine.
+
+The emphasis throughout is on containment. The simulator never leaves a single workspace
+directory, never modifies an original file, and is always reversible. These are not
+conventions layered on top of the code; they are enforced by the architecture itself, so
+that the demonstration cannot cause harm even if misused.
+
+\subsection{Objectives}
+\begin{itemize}[leftmargin=1.4em]
+  \item Demonstrate read-only system and access assessment without bypassing OS permissions.
+  \item Generate synthetic test data and maintain an integrity manifest.
+  \item Demonstrate standard authenticated encryption on sample data while preserving originals.
+  \item Produce structured, analysable activity logs.
+  \item Simulate security-monitoring events using application-owned mock records.
+  \item Display an on-screen encryption notice mirroring real-world behaviour, clearly labelled as a simulation.
+  \item Provide a separate recovery utility that restores and verifies the data.
+\end{itemize}
+
+\subsection{Scope and safety boundary}
+The simulator is strictly a demonstration. It does not, and by design cannot, modify real
+user or system files, escalate privileges, communicate over a network, interfere with
+security software, or encrypt arbitrary directories. Section~\ref{sec:safety} describes how
+each of these boundaries is enforced in code rather than merely promised.
+
+% ======================================================================
+\section{Data Requirements}
+% ======================================================================
+All data used by the simulator is \textbf{synthetic and generated by the application
+itself}. No external, real, or user-supplied data is required or used at any stage.
+
+\subsection{Synthetic data categories}
+The environment-setup module generates four categories of harmless sample files, driven by
+the configuration file \texttt{config/lab\_config.yaml}. The counts, size range, and
+categories are all configurable; Table~\ref{tab:data} lists the defaults.
+
+\begin{table}[H]
+\centering
+\caption{Synthetic data categories generated for the demonstration.}
+\label{tab:data}
+\begin{tabularx}{\textwidth}{l l l Y}
+\toprule
+\textbf{Category} & \textbf{Extension} & \textbf{Default count} & \textbf{Content} \\
+\midrule
+Documents & \texttt{.txt} & 8 & Generated academic placeholder text \\
+Images    & \texttt{.bmp} & 4 & Programmatically generated bitmap pixel data \\
+Archives  & \texttt{.zip} & 2 & Zip containers of generated text \\
+Source    & \texttt{.py}  & 6 & Generated source-code stubs \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{File manifest and integrity}
+Each generated file is recorded in \texttt{manifest.json} together with its category,
+extension, size in bytes, and a \textbf{SHA-256 checksum}. This manifest is the ground
+truth against which the recovery utility later confirms that every restored file is
+byte-for-byte identical to its original. The manifest therefore ties the two ends of the
+demonstration together: what was created at the start, and what was recovered at the end.
+
+\subsection{Data characteristics (as tested)}
+In the reference run captured for this report the workspace contained twenty synthetic
+samples totalling roughly 70.3~KB. The default per-file size range is 256~bytes to 8~KB,
+and every file lives under \texttt{lab\_workspace/synthetic/}. Because the data is small,
+self-generated, and disposable, a run can be repeated or discarded freely without
+consequence.
+
+% ======================================================================
+\section{System Architecture}\label{sec:arch}
+% ======================================================================
+The system is a set of focused modules coordinated by a command-line interface, all sharing
+a small layer of common services: configuration, the sandbox guard, cryptography, and
+logging. A separate executable performs recovery. Every module reads and writes only within
+the sandbox workspace, and every path it uses is validated first.
+Figure~\ref{fig:arch} shows the overall structure.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.9cm and 0.42cm,
+  box/.style={draw=navy,rounded corners=2pt,fill=pale,align=center,
+              minimum height=0.85cm,text width=1.7cm,font=\scriptsize},
+  core/.style={draw=navy,rounded corners=2pt,fill=white,align=center,
+              minimum height=0.85cm,text width=1.7cm,font=\scriptsize},
+  entry/.style={draw=navy,rounded corners=2pt,fill=amber,align=center,
+              minimum height=0.8cm,text width=2.0cm,font=\small\bfseries},
+  wide/.style={draw=navy,rounded corners=2pt,fill=white,align=center,
+              minimum height=0.8cm,text width=10.5cm,font=\small},
+  store/.style={draw=navy,rounded corners=2pt,fill=rose,align=center,
+              minimum height=0.8cm,text width=4.5cm,font=\small},
+  arrow/.style={-{Stealth[length=2mm]},semithick,draw=navy!80}
+]
+  % module band (center anchor m3/m4 boundary)
+  \node[box] (m3) {Demo\\Engine\\\textnormal{\tiny\S3}};
+  \node[box, left=of m3] (m2) {Discovery\\\textnormal{\tiny\S2}};
+  \node[box, left=of m2] (m1) {Setup\\\textnormal{\tiny\S1}};
+  \node[box, right=of m3] (m4) {Events\\\textnormal{\tiny\S5}};
+  \node[box, right=of m4] (m5) {Notice};
+  \node[core, right=of m5] (m6) {Recovery\\\textnormal{\tiny\S7}};
+
+  % CLI above band centre
+  \node[entry, above=0.9cm of m3, xshift=1.1cm] (cli) {CLI\\\textnormal{\scriptsize cli.py}};
+  % common services below band centre
+  \node[wide, below=0.9cm of m3, xshift=1.1cm] (common)
+    {\textbf{common/} \;:\; paths (SandboxGuard) $\cdot$ config $\cdot$ crypto $\cdot$ logutil};
+  % sandbox
+  \node[store, below=0.7cm of common] (ws) {\texttt{lab\_workspace/} \;(sandbox)};
+
+  \foreach \m in {m1,m2,m3,m4,m5,m6}{\draw[arrow] (cli) -- (\m.north);}
+  \foreach \m in {m1,m2,m3,m4,m5,m6}{\draw[arrow] (\m.south) -- (common.north);}
+  \draw[arrow] (common) -- (ws);
+
+  \begin{scope}[on background layer]
+    \node[draw=navy!20,rounded corners,fit=(m1)(m6),inner sep=5pt] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{High-level architecture. The CLI dispatches to focused modules; every module goes
+through the shared \texttt{common/} services, and every filesystem operation is validated by
+\texttt{SandboxGuard} before touching the single sandbox workspace.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Technology stack}
+The implementation stays within a single language ecosystem so that it is easy to read,
+test, and package.
+
+\begin{table}[H]
+\centering
+\caption{Technology stack.}
+\label{tab:stack}
+\begin{tabularx}{\textwidth}{l Y}
+\toprule
+\textbf{Concern} & \textbf{Choice} \\
+\midrule
+Language          & Python 3.11+ (cross-platform: Windows / Linux VM) \\
+Cryptography      & \texttt{cryptography} --- AES-256-GCM / Fernet \\
+Integrity         & \texttt{hashlib} --- SHA-256 \\
+Configuration     & PyYAML \\
+Logging           & JSON Lines (structured) \\
+CLI / output      & \texttt{argparse} + \texttt{rich} \\
+Testing           & \texttt{pytest} \\
+Packaging         & PyInstaller (standalone executables) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Module responsibilities}
+Each module maps cleanly onto a requirement of the brief, which keeps the design easy to
+review (Table~\ref{tab:modules}).
+
+\begin{table}[H]
+\centering
+\caption{Modules mapped to project requirements.}
+\label{tab:modules}
+\begin{tabularx}{\textwidth}{l l Y}
+\toprule
+\textbf{Module} & \textbf{Requirement} & \textbf{Responsibility} \\
+\midrule
+\texttt{setup\_env.py}      & \S1       & Generate synthetic files; write SHA-256 manifest \\
+\texttt{discovery.py}       & \S2       & Read-only host / OS / user / drive / file statistics \\
+\texttt{demo\_engine.py}    & \S3, \S6  & Encrypt samples to \texttt{.enc} copies; log activity \\
+\texttt{events\_sim.py}     & \S5       & Append mock security-event journal \\
+\texttt{notice.py}          & ---       & On-screen encryption notice (simulation) \\
+\texttt{common/config.py}   & \S4       & Load / validate configurable parameters \\
+\texttt{common/logutil.py}  & \S6       & Structured eleven-field activity logging \\
+\texttt{recovery/recover.py}& \S7       & Decrypt, rebuild, SHA-256 verify, report \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================================================================
+\section{Implementation}
+% ======================================================================
+\subsection{The sandbox guard: the primary safety control}
+Every path used by any module is resolved through \texttt{SandboxGuard}. The guard rejects
+any path that resolves outside \texttt{lab\_workspace/}, including \texttt{..} traversal and
+absolute paths that point elsewhere. Because all file access is funnelled through this one
+check, it is structurally impossible for the simulator to walk drives or touch files beyond
+its own workspace. This is the single most important design decision in the project: it
+turns ``please be careful'' into ``cannot do otherwise''.
+
+\subsection{Cryptographic demonstration}
+The demonstration engine reads each synthetic sample and writes a \emph{separate} encrypted
+copy with a \texttt{.enc} extension into \texttt{demo\_output/}; the originals are never
+modified or deleted. The default algorithm is \textbf{AES-256-GCM}, an authenticated (AEAD)
+cipher, using a fresh 96-bit random nonce for every file. Each output is a self-describing
+container holding a magic marker, a short JSON header (algorithm, nonce, original filename),
+and the ciphertext, so the recovery tool can later decrypt a file given only the container
+and the session key.
+
+\subsection{Structured activity logging}
+For every file processed, a structured JSON-Lines record is appended to
+\texttt{activity.jsonl}. Each record carries the eleven fields shown in
+Listing~\ref{lst:log}. Crucially, the \textbf{raw key is never written} --- only a
+non-reversible key identifier (a short SHA-256 digest), which lets an analyst correlate
+events to a key without ever exposing key material.
+
+\begin{lstlisting}[caption={A real activity-log record (one JSON line).},label={lst:log}]
+{
+  "timestamp": "2026-12-08T17:34:41Z",
+  "hostname": "lab-vm",
+  "username": "riya",
+  "experiment_id": "EXP-2026-001",      // operation ID
+  "sample_filename": "documents_000.txt",
+  "original_extension": ".txt",
+  "output_extension": ".enc",
+  "algorithm": "AES-256-GCM",
+  "key_identifier": "sha256:5702a6bb657d7066",
+  "processing_status": "SUCCESS",
+  "integrity_status": "PENDING"
+}
+\end{lstlisting}
+
+\subsection{Mock security-event simulation}
+The events module appends application-owned \emph{mock} records --- backup created, recovery
+available or unavailable, access-denied, file-modification, diagnostic, and monitoring
+events --- to \texttt{mock\_events.jsonl}. Every record is tagged \texttt{"simulated": true}.
+No real recovery mechanism, backup, registry key, or security tool is ever touched; the
+journal exists purely so that log-analysis and monitoring exercises have realistic-looking
+data to work with.
+
+\subsection{On-screen encryption notice}
+After encryption, the tool displays a notice both in the terminal and as an HTML page
+(\texttt{notice.html}), mirroring how real ransomware drops a note and shows a message. A
+persistent banner labels it an \textbf{academic simulation}; it contains \textbf{no payment
+demand, wallet address, or threat}, and it points the reader to the free, built-in recovery
+utility. It is an ordinary browser page --- it does not lock the screen, take over the
+machine, or persist --- so it demonstrates the \emph{format and behaviour} of a ransom note
+without any of its function.
+
+\subsection{Recovery utility}
+Recovery is a separate executable, reflecting how incident response is a distinct activity
+from the incident itself. It reads each container, performs authorised decryption with the
+session key, reconstructs the file in a dedicated \texttt{recovered/} directory, and verifies
+it against the manifest's SHA-256 checksum. It finishes by writing
+\texttt{recovery\_report.json}, a machine-readable account of what was restored and whether
+each file verified.
+
+% ======================================================================
+\section{Safety and Ethics}\label{sec:safety}
+% ======================================================================
+The project's defensibility rests on a small set of controls that are each enforced in code.
+Table~\ref{tab:safety} summarises them.
+
+\begin{table}[H]
+\centering
+\caption{Safety controls built into the architecture.}
+\label{tab:safety}
+\begin{tabularx}{\textwidth}{l Y}
+\toprule
+\textbf{Control} & \textbf{Guarantee} \\
+\midrule
+Sandbox jail        & Every path validated; nothing outside \texttt{lab\_workspace/} is reachable. \\
+Originals preserved & Encryption writes separate \texttt{.enc} copies; sources untouched (test-verified). \\
+Mock-only events    & Security events are journal entries; no real system state is changed. \\
+No keys in logs     & Logs store a hashed key identifier, never key material (test-verified). \\
+Reversible          & Recovery restores and SHA-256-verifies every file. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Explicitly out of scope, and impossible by construction, are: modification of personal or
+system files, privilege escalation, network activity or propagation, interference with
+security software, modification of real backups, and arbitrary-directory encryption.
+
+% ======================================================================
+\section{Results}\label{sec:results}
+% ======================================================================
+\subsection{Automated tests}
+The \texttt{pytest} suite covers the behaviours that matter most for safety and correctness:
+the sandbox guard accepts valid paths and rejects traversal and absolute escapes; a full
+setup\,$\rightarrow$\,demo\,$\rightarrow$\,recover round-trip for both algorithms leaves the
+originals unchanged and recovers bytes that match the originals by SHA-256; the manifest
+checksums are correct; and no raw key ever appears in the logs.
+
+\begin{center}
+\textbf{\color{good} Result: 8 of 8 tests passed.}
+\end{center}
+
+\subsection{Demonstration dashboard}
+The simulator generates a self-contained, offline HTML dashboard that summarises a run.
+Figure~\ref{fig:dash1} shows the summary tiles, the per-category and per-severity charts,
+and the beginning of the per-file activity log. Figure~\ref{fig:dash2} shows the mock
+security-event journal. Both were captured from a complete run inside an isolated Linux VM.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{C1.jpg}
+\caption{Demonstration dashboard --- summary tiles (20 synthetic files, 70.3~KB, 20
+recovered, 20 verified, 0 failed), the synthetic-files-by-category and
+events-by-severity charts, and the per-file encryption activity log.}
+\label{fig:dash1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{C2.jpg}
+\caption{Demonstration dashboard --- the mock security-event journal, showing simulated
+events (backup created, recovery available/unavailable, access-denied, file-modification,
+diagnostic, and monitoring) with INFO and WARNING severities.}
+\label{fig:dash2}
+\end{figure}
+
+\subsection{Recovery verification}
+The recovery report confirms the demonstration is fully reversible
+(Table~\ref{tab:recovery}): every encrypted sample was restored and matched its original
+checksum.
+
+\begin{table}[H]
+\centering
+\caption{Recovery results, read from \texttt{recovery\_report.json}.}
+\label{tab:recovery}
+\begin{tabular}{l r}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Files recovered                 & 20 \\
+Files verified (SHA-256 match)   & 20 \\
+Failures                         & 0 \\
+Integrity success rate           & \textbf{\color{good}100\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Summary of work done}
+\begin{itemize}[leftmargin=1.4em]
+  \item Implemented all requirement sections (\S1--\S7): environment setup, discovery,
+        cryptographic demonstration, configuration, event simulation, logging, and recovery.
+  \item Added an on-screen encryption notice and an offline visual dashboard.
+  \item Built an automated test suite (eight tests, all passing).
+  \item Produced a slide deck, a live-demo script, and VM setup / testing guides (with PDF
+        exports) to support the evaluation.
+  \item Verified the full pipeline inside an isolated Linux VM: 20 files encrypted and 100\%
+        recovered and verified.
+\end{itemize}
+
+% ======================================================================
+\section{Conclusion}
+% ======================================================================
+The prototype has a clear strength and a clear boundary. It reproduces the behaviour of
+file-encrypting malware --- discovery, encryption, a dropped notice, monitoring events, and
+logging --- faithfully enough to be instructive, while remaining completely safe: it operates
+only on synthetic data inside a sandbox, preserves every original, logs without exposing
+keys, and is fully reversible. The passing test suite and the 100\% verified recovery confirm
+that the implementation is both correct and harmless.
+
+Future work could add further cipher options, a configurable discovery-depth demonstration,
+and an integrity view that surfaces the recovery report inside the dashboard. None of these
+change the central property of the design: the demonstration is contained, reversible, and
+verifiable by construction.
+
+% ======================================================================
+\appendix
+\section{Reproduction Commands}
+% ======================================================================
+\begin{lstlisting}[language=,caption={Running the full demonstration and the test suite.}]
+# Install dependencies (before isolating the VM network)
+python -m pip install -r requirements.txt
+
+# Run the full pipeline: setup -> demo -> events -> recover -> dashboard
+python -m src.cli all
+
+# Standalone recovery utility
+python -m recovery.recover
+
+# Test suite
+python -m pytest
+\end{lstlisting}
+
+\end{document}

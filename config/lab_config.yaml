@@ -1,0 +1,53 @@
+# ============================================================
+#  Controlled File Security & Recovery Simulator
+#  Section 4: Configuration Module
+#
+#  All parameters are academic/demo settings. Every operation
+#  is confined to the sandbox workspace defined below.
+# ============================================================
+
+# Unique identifier for this experiment run (appears in all logs)
+experiment_id: "EXP-2026-001"
+
+# Root sandbox directory. ALL file operations are jailed here.
+# A relative path is resolved against the project root.
+workspace: "lab_workspace"
+
+# ---- Synthetic data generation (Section 1) ----
+synthetic:
+  # Categories of synthetic files to generate, with how many of each.
+  categories:
+    documents: 8      # .txt synthetic documents
+    images: 4         # .bmp synthetic images (generated, not real photos)
+    archives: 2       # .zip synthetic archives
+    source: 6         # .py / .c synthetic source files
+  # Approximate size range per generated file, in bytes.
+  min_file_bytes: 256
+  max_file_bytes: 8192
+
+# ---- Demonstration encryption engine (Section 3) ----
+demo:
+  # Cryptographic algorithm for the demonstration.
+  #   AES-256-GCM  -> authenticated encryption (recommended)
+  #   FERNET       -> AES-128-CBC + HMAC (library default)
+  algorithm: "AES-256-GCM"
+  # Extension given to demonstration outputs (originals untouched).
+  output_extension: ".enc"
+  # Artificial delay (seconds) between files to make the demo observable.
+  processing_rate_delay: 0.1
+  # Only sample files within this byte range are processed.
+  min_size_threshold: 0
+  max_size_threshold: 1048576   # 1 MB
+  # Locations (relative to workspace) that are never processed.
+  excluded_paths:
+    - "logs"
+    - "recovered"
+    - "demo_output"
+  # Message shown when the simulation completes.
+  completion_message: "Academic demonstration complete. All original synthetic files preserved."
+  # Mock "campaign ID" (purely for the demonstration; mimics how real
+  # malware tags a campaign). Appears on the on-screen notice.
+  campaign_id: "LAB-CAMPAIGN-01"
+  # Whether to drop a mock notice file and show the on-screen notice after
+  # the demo encryption (demonstrates ransom-note behaviour, safely).
+  show_notice: true

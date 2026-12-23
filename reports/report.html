@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Controlled File Security, Access Control and Recovery Simulator — Project Report</title>
+<style>
+  :root{
+    --accent:#1757ac; --accent2:#257de0; --good:#0a7d1c; --warn:#8a5a00;
+    --ink:#191919; --ink2:#555; --line:#dcdcdc; --codebg:#f5f7fa;
+    --modbg:#eaf2fc; --corebg:#e7f6ea; --storebg:#fdf4e3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:11pt;line-height:1.5;}
+  .page{padding:0 0 10mm;}
+  .break{page-break-before:always;}
+  h1,h2,h3{font-weight:700;color:var(--ink);line-height:1.2;}
+  h2{font-size:17pt;color:var(--accent);border-bottom:1px solid var(--line);
+     padding-bottom:5px;margin:26px 0 12px;}
+  h3{font-size:13pt;margin:18px 0 6px;}
+  p{margin:8px 0;text-align:justify;}
+  code{font-family:"Cascadia Code",Consolas,monospace;background:var(--codebg);
+    border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-size:.88em;}
+  pre{background:var(--codebg);border:1px solid var(--line);border-radius:6px;
+    padding:12px 14px;font-family:"Cascadia Code",Consolas,monospace;font-size:9.2pt;
+    line-height:1.45;overflow:auto;white-space:pre-wrap;}
+  ul,ol{margin:8px 0;padding-left:1.4em;} li{margin:4px 0;}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:10pt;}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top;}
+  th{background:var(--codebg);font-weight:700;}
+  .good{color:var(--good);font-weight:700;} .warnc{color:var(--warn);}
+  figure{margin:16px 0;text-align:center;}
+  figure img{max-width:100%;border:1px solid var(--line);border-radius:4px;}
+  figcaption{font-size:9.5pt;color:var(--ink2);margin-top:6px;text-align:justify;}
+  .caption{font-size:9.5pt;color:var(--ink2);margin:4px 0 14px;font-style:italic;}
+
+  /* Title page */
+  .title{height:265mm;display:flex;flex-direction:column;justify-content:center;
+    text-align:center;page-break-after:always;padding:0 10mm;}
+  .rule{height:3px;background:var(--accent);margin:10px 0;}
+  .title h1{font-size:30pt;color:var(--ink);margin:6px 0;}
+  .title .sub{font-size:14pt;color:var(--ink2);margin:4px 0 2px;}
+  .meta{margin:28px auto;display:inline-block;text-align:left;font-size:11.5pt;}
+  .meta td{border:none;padding:4px 8px;}
+  .meta td:first-child{font-weight:700;text-align:right;color:var(--ink2);}
+  .tagline{color:var(--good);font-weight:700;margin-top:20px;font-size:11pt;}
+  .date{margin-top:14px;color:var(--ink2);}
+
+  /* Architecture diagram */
+  .arch{border:1px solid var(--line);border-radius:8px;padding:18px 16px;margin:14px 0;background:#fcfcfd;}
+  .arch .row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:6px 0;}
+  .box{border-radius:6px;padding:8px 10px;font-size:9pt;text-align:center;min-width:90px;
+    border:1.5px solid var(--accent);background:var(--modbg);}
+  .box.core{border-color:var(--good);background:var(--corebg);}
+  .box.entry{border:2px solid #333;background:#f0f0f0;font-weight:700;min-width:120px;}
+  .box.store{border-color:#d49400;background:var(--storebg);}
+  .box b{display:block;font-size:9.5pt;} .box span{color:var(--ink2);font-size:8pt;}
+  .arch .down{text-align:center;color:var(--accent);font-size:15pt;line-height:1;margin:2px 0;}
+  .arch .wide{min-width:70%;}
+
+  @page{ size:A4; margin:18mm 16mm; }
+  @media print{
+    .title{height:auto;min-height:250mm;}
+    table,pre,figure,.arch{page-break-inside:avoid;}
+    h2{page-break-after:avoid;}
+  }
+  /* running footer via counter not reliable cross-engine; omit */
+</style></head>
+<body>
+
+<!-- ================= TITLE PAGE ================= -->
+<section class="title">
+  <div class="rule"></div>
+  <h1>Controlled File Security, Access Control and Recovery Simulator</h1>
+  <div class="sub">An Academic Demonstration of Ransomware-Class Behaviour<br>in an Isolated, Synthetic Test Environment</div>
+  <div class="rule"></div>
+  <table class="meta">
+    <tr><td>Project type</td><td>Academic laboratory / cybersecurity demonstration</td></tr>
+    <tr><td>Platform</td><td>Python 3.11+ (Windows / Linux VM)</td></tr>
+    <tr><td>Environment</td><td>Isolated VM (VirtualBox / VMware)</td></tr>
+    <tr><td>Data</td><td>Exclusively synthetic, application-generated</td></tr>
+  </table>
+  <div class="tagline">All operations confined to a sandbox &middot; Originals preserved &middot; Verified recovery</div>
+  <div class="date">December 2026</div>
+</section>
+
+<!-- ================= ABSTRACT ================= -->
+<section class="page">
+  <h2 style="border:none;margin-top:0">Abstract</h2>
+  <p>This report presents the design, implementation, and evaluation of a
+  <b>Controlled File Security, Access Control and Recovery Simulator</b>: an
+  academic tool that demonstrates the behaviour of file-encrypting
+  (&ldquo;ransomware-class&rdquo;) software in a fully controlled manner. The
+  simulator performs read-only system discovery, authenticated cryptographic
+  transformation of <i>synthetic</i> sample data, mock security-event
+  monitoring, structured activity logging, an on-screen encryption notice, and a
+  separate verified recovery utility. Every operation is confined to a single
+  sandbox directory and operates exclusively on application-generated data; no
+  personal or system files are ever touched, there is no network activity, and
+  the entire process is reversible and verified by SHA-256 checksums. The project
+  was built in Python and tested inside an isolated virtual machine. All eight
+  automated tests pass, and the recovery utility restored and verified 100% of
+  encrypted samples with zero failures.</p>
+
+  <h3>Contents</h3>
+  <ol>
+    <li>Introduction</li>
+    <li>Data Requirements</li>
+    <li>System Architecture</li>
+    <li>Implementation</li>
+    <li>Safety and Ethics</li>
+    <li>Results</li>
+    <li>Conclusion</li>
+    <li>Appendix: Reproduction Commands</li>
+  </ol>
+</section>
+
+<!-- ================= 1. INTRODUCTION ================= -->
+<section class="page break">
+  <h2>1. Introduction</h2>
+
+  <h3>1.1 Background and Motivation</h3>
+  <p>Understanding how file-encrypting malware behaves is essential for
+  defenders: how it discovers a host, selects files, transforms them, records
+  its activity, and presents a notice to the victim. Studying this behaviour
+  safely requires a <i>controlled</i> environment in which the mechanics can be
+  observed without any of the harm. This project builds such an environment: a
+  simulator that reproduces the <i>behaviour and structure</i> of this class of
+  software while operating only on synthetic data inside a disposable, isolated
+  virtual machine.</p>
+
+  <h3>1.2 Objectives</h3>
+  <ul>
+    <li>Demonstrate read-only system and access assessment without bypassing OS permissions.</li>
+    <li>Generate synthetic test data and maintain an integrity manifest.</li>
+    <li>Demonstrate standard authenticated encryption on sample data while preserving originals.</li>
+    <li>Produce structured, analysable activity logs.</li>
+    <li>Simulate security-monitoring events using application-owned mock records.</li>
+    <li>Display an on-screen encryption notice mirroring real-world behaviour, clearly labelled as a simulation.</li>
+    <li>Provide a separate recovery utility that restores and verifies the data.</li>
+  </ul>
+
+  <h3>1.3 Scope and Safety Boundary</h3>
+  <p>The simulator is strictly a <b>demonstration</b>. It does not, and by design
+  cannot, modify real user or system files, escalate privileges, communicate over
+  a network, interfere with security software, or encrypt arbitrary directories.
+  These constraints are enforced architecturally (Section 5), not merely by
+  convention.</p>
+</section>
+
+<!-- ================= 2. DATA REQUIREMENTS ================= -->
+<section class="page break">
+  <h2>2. Data Requirements</h2>
+  <p>All data used by the simulator is <b>synthetic and generated by the
+  application itself</b>. No external, real, or user-supplied data is required or
+  used.</p>
+
+  <h3>2.1 Synthetic Data Categories</h3>
+  <p>The environment-setup module generates four categories of harmless sample
+  files, as configured in <code>config/lab_config.yaml</code>:</p>
+  <table>
+    <tr><th>Category</th><th>Extension</th><th>Default count</th><th>Content</th></tr>
+    <tr><td>Documents</td><td><code>.txt</code></td><td>8</td><td>Generated academic placeholder text</td></tr>
+    <tr><td>Images</td><td><code>.bmp</code></td><td>4</td><td>Programmatically generated bitmap pixels</td></tr>
+    <tr><td>Archives</td><td><code>.zip</code></td><td>2</td><td>Zip containers of generated text</td></tr>
+    <tr><td>Source</td><td><code>.py</code></td><td>6</td><td>Generated source-code stubs</td></tr>
+  </table>
+  <div class="caption">Table 1. Synthetic data categories generated for the demonstration.</div>
+
+  <h3>2.2 File Manifest and Integrity</h3>
+  <p>Each generated file is recorded in <code>manifest.json</code> with its
+  category, extension, size in bytes, and a <b>SHA-256 checksum</b>. This manifest
+  is the ground truth against which the recovery utility later verifies that every
+  restored file is byte-for-byte identical to its original.</p>
+
+  <h3>2.3 Data Characteristics (as tested)</h3>
+  <ul>
+    <li><b>Total files:</b> 20 synthetic samples.</li>
+    <li><b>Total size:</b> approximately 70.3 KB.</li>
+    <li><b>Size range:</b> configurable (default 256 B to 8 KB per file).</li>
+    <li><b>Location:</b> all files reside under <code>lab_workspace/synthetic/</code>.</li>
+  </ul>
+</section>
+
+<!-- ================= 3. ARCHITECTURE ================= -->
+<section class="page break">
+  <h2>3. System Architecture</h2>
+
+  <h3>3.1 Overview</h3>
+  <p>The system is a set of focused modules coordinated by a command-line
+  interface, all sharing common services (configuration, the sandbox guard,
+  cryptography, and logging). A separate executable performs recovery. Every
+  module reads and writes only within the sandbox workspace.</p>
+
+  <div class="arch">
+    <div class="row"><div class="box entry">CLI<span>cli.py</span></div></div>
+    <div class="down">&darr;</div>
+    <div class="row">
+      <div class="box"><b>Setup</b><span>&sect;1 synthetic data</span></div>
+      <div class="box"><b>Discovery</b><span>&sect;2 read-only</span></div>
+      <div class="box"><b>Demo Engine</b><span>&sect;3 encrypt</span></div>
+      <div class="box"><b>Events Sim</b><span>&sect;5 mock</span></div>
+      <div class="box"><b>Notice</b><span>on-screen</span></div>
+      <div class="box core"><b>Recovery</b><span>&sect;7 verify</span></div>
+    </div>
+    <div class="down">&darr;</div>
+    <div class="row"><div class="box core wide"><b>common/</b><span>paths (SandboxGuard) &middot; config &middot; crypto &middot; logutil</span></div></div>
+    <div class="down">&darr;</div>
+    <div class="row"><div class="box store"><b>lab_workspace/</b><span>sandbox</span></div></div>
+  </div>
+  <div class="caption">Figure 1. High-level architecture. The CLI dispatches to
+  focused modules; all modules go through shared <code>common/</code> services,
+  and every filesystem operation is validated by <code>SandboxGuard</code> before
+  touching the single sandbox workspace.</div>
+
+  <h3>3.2 Technology Stack</h3>
+  <table>
+    <tr><th>Concern</th><th>Choice</th></tr>
+    <tr><td>Language</td><td>Python 3.11+ (cross-platform)</td></tr>
+    <tr><td>Cryptography</td><td><code>cryptography</code> — AES-256-GCM / Fernet</td></tr>
+    <tr><td>Integrity</td><td><code>hashlib</code> — SHA-256</td></tr>
+    <tr><td>Configuration</td><td>PyYAML</td></tr>
+    <tr><td>Logging</td><td>JSON Lines (structured)</td></tr>
+    <tr><td>CLI / output</td><td><code>argparse</code> + <code>rich</code></td></tr>
+    <tr><td>Testing</td><td><code>pytest</code></td></tr>
+    <tr><td>Packaging</td><td>PyInstaller (standalone executables)</td></tr>
+  </table>
+  <div class="caption">Table 2. Technology stack.</div>
+
+  <h3>3.3 Module Responsibilities</h3>
+  <table>
+    <tr><th>Module</th><th>Requirement</th><th>Responsibility</th></tr>
+    <tr><td><code>setup_env.py</code></td><td>&sect;1</td><td>Generate synthetic files; write SHA-256 manifest</td></tr>
+    <tr><td><code>discovery.py</code></td><td>&sect;2</td><td>Read-only host / OS / user / drive / file stats</td></tr>
+    <tr><td><code>demo_engine.py</code></td><td>&sect;3, &sect;6</td><td>Encrypt samples to <code>.enc</code> copies; log activity</td></tr>
+    <tr><td><code>events_sim.py</code></td><td>&sect;5</td><td>Append mock security-event journal</td></tr>
+    <tr><td><code>notice.py</code></td><td>—</td><td>On-screen encryption notice (simulation)</td></tr>
+    <tr><td><code>common/config.py</code></td><td>&sect;4</td><td>Load / validate configurable parameters</td></tr>
+    <tr><td><code>common/logutil.py</code></td><td>&sect;6</td><td>Structured 11-field activity logging</td></tr>
+    <tr><td><code>recovery/recover.py</code></td><td>&sect;7</td><td>Decrypt, rebuild, SHA-256 verify, report</td></tr>
+  </table>
+  <div class="caption">Table 3. Modules mapped to project requirements.</div>
+</section>
+
+<!-- ================= 4. IMPLEMENTATION ================= -->
+<section class="page break">
+  <h2>4. Implementation</h2>
+
+  <h3>4.1 The Sandbox Guard (primary safety control)</h3>
+  <p>Every path used by any module is resolved through <code>SandboxGuard</code>,
+  which rejects any path that resolves outside <code>lab_workspace/</code>
+  (including <code>..</code> traversal and absolute paths). This makes it
+  structurally impossible for the simulator to walk drives or touch files outside
+  its own workspace.</p>
+
+  <h3>4.2 Cryptographic Demonstration</h3>
+  <p>The demo engine reads each synthetic sample and writes a <i>separate</i>
+  encrypted copy with a <code>.enc</code> extension into <code>demo_output/</code>;
+  originals are never modified or deleted. The default algorithm is
+  <b>AES-256-GCM</b>, an authenticated (AEAD) cipher, with a 96-bit random nonce
+  per file. The output is a self-describing container holding a magic marker, a
+  JSON header (algorithm, nonce, original filename), and the ciphertext, so
+  recovery is self-contained given the session key.</p>
+
+  <h3>4.3 Structured Activity Logging</h3>
+  <p>For every file processed, a structured JSON-Lines record is appended to
+  <code>activity.jsonl</code> containing the eleven fields below. Crucially, the
+  <b>raw key is never logged</b> — only a non-reversible key identifier.</p>
+  <pre>{
+  "timestamp": "2026-12-08T17:34:41Z",
+  "hostname": "lab-vm",
+  "username": "riya",
+  "experiment_id": "EXP-2026-001",      // operation ID
+  "sample_filename": "documents_000.txt",
+  "original_extension": ".txt",
+  "output_extension": ".enc",
+  "algorithm": "AES-256-GCM",
+  "key_identifier": "sha256:5702a6bb657d7066",
+  "processing_status": "SUCCESS",
+  "integrity_status": "PENDING"
+}</pre>
+  <div class="caption">Listing 1. A real activity-log record (one JSON line).</div>
+
+  <h3>4.4 Mock Security-Event Simulation</h3>
+  <p>The events module appends application-owned <i>mock</i> records (backup
+  created, recovery available/unavailable, access-denied, file-modification,
+  diagnostic, monitoring) to <code>mock_events.jsonl</code>. Each record carries
+  <code>"simulated": true</code>. No real recovery mechanism, backup, registry
+  key, or security tool is touched.</p>
+
+  <h3>4.5 On-Screen Encryption Notice</h3>
+  <p>After encryption, the tool displays a notice — both in the terminal and as an
+  HTML page (<code>notice.html</code>) — mirroring how real ransomware drops a
+  note. A persistent banner labels it an <b>academic simulation</b>; it contains
+  <b>no payment demand, wallet address, or threat</b>, and points to the free
+  built-in recovery utility. It is an ordinary browser page: it does not lock the
+  screen or persist.</p>
+
+  <h3>4.6 Recovery Utility</h3>
+  <p>The recovery utility is a separate executable. It reads each container,
+  performs authorised decryption with the session key, reconstructs the file in a
+  dedicated <code>recovered/</code> directory, and verifies it against the
+  manifest's SHA-256 checksum, producing <code>recovery_report.json</code>.</p>
+</section>
+
+<!-- ================= 5. SAFETY ================= -->
+<section class="page break">
+  <h2>5. Safety and Ethics</h2>
+  <table>
+    <tr><th style="width:30%">Control</th><th>Guarantee</th></tr>
+    <tr><td>Sandbox jail</td><td>Every path validated; nothing outside <code>lab_workspace/</code> is reachable.</td></tr>
+    <tr><td>Originals preserved</td><td>Encryption writes separate <code>.enc</code> copies; sources untouched (test-verified).</td></tr>
+    <tr><td>Mock-only events</td><td>Security events are journal entries; no real system state changes.</td></tr>
+    <tr><td>No keys in logs</td><td>Logs store a hashed key identifier, never key material (test-verified).</td></tr>
+    <tr><td>Reversible</td><td>Recovery restores and SHA-256-verifies every file.</td></tr>
+  </table>
+  <div class="caption">Table 4. Safety controls built into the architecture.</div>
+  <p><b>Explicitly out of scope:</b> modification of personal/system files,
+  privilege escalation, network activity or propagation, interference with
+  security software, modification of real backups, and arbitrary-directory
+  encryption.</p>
+</section>
+
+<!-- ================= 6. RESULTS ================= -->
+<section class="page break">
+  <h2>6. Results</h2>
+
+  <h3>6.1 Automated Tests</h3>
+  <p>The <code>pytest</code> suite covers the sandbox guard (valid paths accepted;
+  traversal and absolute escapes rejected), a full setup &rarr; demo &rarr;
+  recover round-trip for both algorithms (originals unchanged; recovered bytes
+  match originals by SHA-256), manifest checksum correctness, and the absence of
+  raw keys in logs.</p>
+  <p style="text-align:center" class="good">Result: 8 / 8 tests passed.</p>
+
+  <h3>6.2 Demonstration Dashboard</h3>
+  <p>The simulator generates a self-contained, offline HTML dashboard summarising
+  a run. Figure 2 shows the summary tiles, the per-category and per-severity
+  charts, and the start of the per-file activity log. Figure 3 shows the mock
+  security-event journal.</p>
+
+  <figure>
+    <img src="C1.jpg" alt="Dashboard top view and activity log">
+    <figcaption>Figure 2. Demo dashboard — summary tiles (20 synthetic files,
+    70.3 KB, 20 recovered, 20 verified, 0 failed), synthetic-files-by-category and
+    events-by-severity charts, and the per-file encryption activity log.</figcaption>
+  </figure>
+
+  <figure>
+    <img src="C2.jpg" alt="Mock security event journal">
+    <figcaption>Figure 3. Demo dashboard — the mock security-event journal,
+    showing simulated events (backup created, recovery available/unavailable,
+    access-denied, file-modification, diagnostic, monitoring) with INFO / WARNING
+    severities.</figcaption>
+  </figure>
+
+  <h3>6.3 Recovery Verification</h3>
+  <table style="width:60%">
+    <tr><th>Metric</th><th>Value</th></tr>
+    <tr><td>Files recovered</td><td>20</td></tr>
+    <tr><td>Files verified (SHA-256 match)</td><td>20</td></tr>
+    <tr><td>Failures</td><td>0</td></tr>
+    <tr><td>Integrity success rate</td><td class="good">100%</td></tr>
+  </table>
+  <div class="caption">Table 5. Recovery results (from <code>recovery_report.json</code>).</div>
+
+  <h3>6.4 Summary of Work Done</h3>
+  <ul>
+    <li>Implemented all requirement sections (&sect;1–&sect;7): environment setup,
+        discovery, cryptographic demonstration, configuration, event simulation,
+        logging, and recovery.</li>
+    <li>Added an on-screen encryption notice and an offline visual dashboard.</li>
+    <li>Built an automated test suite (8 tests, all passing).</li>
+    <li>Produced a slide deck, live-demo script, and VM setup/testing guides (with
+        PDF exports) for the evaluation.</li>
+    <li>Verified the full pipeline inside an isolated Linux VM: 20 files encrypted
+        and 100% recovered and verified.</li>
+  </ul>
+</section>
+
+<!-- ================= 7. CONCLUSION ================= -->
+<section class="page break">
+  <h2>7. Conclusion</h2>
+  <p>The project delivers a complete, modular, and <i>safe</i> demonstration of
+  file-encrypting malware behaviour. By confining every operation to a sandbox of
+  synthetic data, preserving originals, logging without exposing keys, and
+  providing verified recovery, it meets its academic objectives without any
+  real-world risk. The passing test suite and 100% verified recovery confirm the
+  implementation is correct and fully reversible.</p>
+  <p><b>Future work.</b> Additional cipher options, a configurable
+  discovery-depth demonstration, and an integrity-dashboard view of the recovery
+  report.</p>
+
+  <h2>Appendix A. Reproduction Commands</h2>
+  <pre># Install dependencies (before isolating the VM network)
+python -m pip install -r requirements.txt
+
+# Run the full pipeline: setup -> demo -> events -> recover -> dashboard
+python -m src.cli all
+
+# Standalone recovery utility
+python -m recovery.recover
+
+# Test suite
+python -m pytest</pre>
+</section>
+
+</body></html>
