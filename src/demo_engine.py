@@ -25,8 +25,12 @@ def _eligible(path: Path, config: LabConfig) -> bool:
     return config.demo.min_size_threshold <= size <= config.demo.max_size_threshold
 
 
-def run_demo(config: LabConfig, guard: SandboxGuard) -> dict:
-    """Encrypt synthetic samples into demo outputs. Originals preserved."""
+def run_demo(config: LabConfig, guard: SandboxGuard, progress=None) -> dict:
+    """Encrypt synthetic samples into demo outputs. Originals preserved.
+
+    ``progress`` is an optional callback ``progress(filename, index, total,
+    status)`` invoked once per processed file, so a UI can show live activity.
+    """
     guard.ensure_layout()
     algorithm = config.demo.algorithm
     out_ext = config.demo.output_extension
@@ -38,8 +42,10 @@ def run_demo(config: LabConfig, guard: SandboxGuard) -> dict:
 
     logger = ActivityLogger(guard.logs / "activity.jsonl", config.experiment_id)
 
+    candidates = [p for p in sorted(guard.synthetic.iterdir()) if p.is_file()]
+    total = len(candidates)
     processed, skipped = 0, 0
-    for src in sorted(guard.synthetic.iterdir()):
+    for idx, src in enumerate(candidates, start=1):
         if not src.is_file():
             continue
         # Never process excluded workspace locations.
@@ -66,6 +72,8 @@ def run_demo(config: LabConfig, guard: SandboxGuard) -> dict:
             src.name, src.suffix, out_ext, algorithm, key_id, "SUCCESS", "PENDING",
         )
         processed += 1
+        if progress is not None:
+            progress(src.name, idx, total, "ENCRYPTED")
         time.sleep(config.demo.processing_rate_delay)
 
     # Sidecar key material for the authorised recovery tool (academic).

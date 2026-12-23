@@ -41,7 +41,12 @@ def _key_bytes(key_info: dict) -> bytes:
     return bytes.fromhex(key_info["key_material"])
 
 
-def recover(config: LabConfig, guard: SandboxGuard) -> dict:
+def recover(config: LabConfig, guard: SandboxGuard, progress=None) -> dict:
+    """Decrypt, rebuild, and SHA-256-verify every demo output.
+
+    ``progress`` is an optional callback ``progress(filename, index, total,
+    status)`` invoked once per file, so a UI can show live recovery activity.
+    """
     guard.ensure_layout()
     key_info = _load_key(guard)
     key = _key_bytes(key_info)
@@ -59,13 +64,13 @@ def recover(config: LabConfig, guard: SandboxGuard) -> dict:
         "summary": {"recovered": 0, "verified": 0, "failed": 0},
     }
 
-    for enc in sorted(guard.demo_output.iterdir()):
-        if not enc.is_file() or enc.name == "session_key.json":
-            continue
-        # Skip non-container artefacts (e.g. the demo notice .txt file).
+    containers = [
+        p for p in sorted(guard.demo_output.iterdir())
+        if p.is_file() and p.name != "session_key.json" and p.read_bytes()[:8] == MAGIC
+    ]
+    total = len(containers)
+    for idx, enc in enumerate(containers, start=1):
         blob = enc.read_bytes()
-        if blob[:8] != MAGIC:
-            continue
         try:
             header, _ = parse_container(blob)
             original_name = header.get("original_name", enc.stem)
@@ -91,6 +96,8 @@ def recover(config: LabConfig, guard: SandboxGuard) -> dict:
                 "sha256": actual,
                 "status": status,
             })
+            if progress is not None:
+                progress(original_name, idx, total, status)
         except Exception as exc:  # noqa: BLE001
             report["summary"]["failed"] += 1
             report["results"].append({
@@ -98,6 +105,8 @@ def recover(config: LabConfig, guard: SandboxGuard) -> dict:
                 "status": "FAILED",
                 "error": str(exc),
             })
+            if progress is not None:
+                progress(enc.name, idx, total, "FAILED")
 
     report_path = guard.resolve(guard.recovered / "recovery_report.json")
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")

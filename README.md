@@ -30,7 +30,25 @@ python -m pip install -r requirements.txt
 ```
 (Python 3.11+)
 
-## Usage
+## Interactive live control panel (recommended for demos)
+
+A local Streamlit app drives all the modules and shows events happening live —
+files being generated, encrypted, recovered and SHA-256-verified in real time,
+with the activity log and mock security-event journal updating as you go.
+
+```
+streamlit run app.py
+```
+
+It opens in your browser (local only). Click through **① Generate data →
+② Discover → ③ Encrypt → ④ Security events → ⑤ Recover**, and watch the
+metrics, file lists, charts, logs and encryption notice update. **⑥ Reset**
+clears the sandbox.
+
+> This is a **local, offline** demonstration tool — run it inside the isolated
+> VM. Do not deploy it as a public web service.
+
+## Usage (command line)
 
 All commands run from the project root.
 
