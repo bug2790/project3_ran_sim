@@ -34,19 +34,35 @@ st.set_page_config(page_title="File Security Simulator — Live Control Panel",
 CSS = """
 <style>
   .block-container {padding-top: 1.4rem; padding-bottom: 2rem; max-width: 1500px;}
-  .hero {background: linear-gradient(135deg,#17233F 0%,#22345C 100%);
-         border-radius: 14px; padding: 18px 26px; color: #fff; margin-bottom: 6px;}
-  .hero h1 {font-size: 26px; margin: 0 0 4px 0;}
-  .hero p {margin: 0; color: #CADCFC; font-size: 14px;}
-  .safebar {background:#FFF6E5; border:1px solid #E8C271; color:#6b4e00;
-            border-radius:10px; padding:8px 14px; font-size:13px; margin:10px 0 4px 0;}
   .stButton>button {width:100%; border-radius:10px; font-weight:600; padding:0.55rem 0.2rem;}
   div[data-testid="stMetric"] {background:#F4F7FB; border:1px solid #D8E0EA;
             border-radius:12px; padding:12px 14px;}
-  .logline {font-family: ui-monospace,Consolas,monospace; font-size:12px; color:#333;}
+  div[data-testid="stMetricValue"] {color:#17233F;}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
+
+# Banner styles kept inline (not CSS classes) so they always render with the
+# right contrast regardless of theme or style-injection quirks.
+HERO_HTML = (
+    '<div style="background:linear-gradient(135deg,#17233F 0%,#22345C 100%);'
+    'border-radius:14px;padding:18px 26px;margin-bottom:8px;">'
+    '<div style="color:#ffffff;font-size:25px;font-weight:700;line-height:1.2;">'
+    '&#128737;&#65039; Controlled File Security Simulator </div>'
+    '<div style="color:#CADCFC;font-size:14px;margin-top:5px;">Watch discovery, '
+    'encryption, security events and verified recovery happen in real time '
+    
+)
+SAFEBAR_HTML = (
+
+'<div> </div>'
+    # '<div style="background:#FFF6E5;border:1px solid #E8C271;color:#6B4E00;'
+    # 'border-radius:10px;padding:10px 14px;font-size:13px;margin:10px 0 4px 0;">'
+    # '&#9888;&#65039; <b>Academic simulation.</b> Operates only on application-generated '
+    # 'synthetic files inside <code style="background:#F3E6C8;color:#6B4E00;'
+    # 'padding:1px 5px;border-radius:4px;">lab_workspace/</code>. '
+    # 'No real files are touched &middot; no network &middot; fully reversible.</div>'
+)
 
 # --------------------------------------------------------------------------
 config = LabConfig.load()
@@ -104,16 +120,8 @@ def read_json(path: Path):
 
 # --------------------------------------------------------------------------
 # Header
-st.markdown(
-    '<div class="hero"><h1>🛡️ Controlled File Security Simulator — Live Control Panel</h1>'
-    '<p>Watch discovery, encryption, security events and verified recovery happen '
-    'in real time — on synthetic data, fully sandboxed.</p></div>',
-    unsafe_allow_html=True)
-st.markdown(
-    '<div class="safebar">⚠️ <b>Academic simulation.</b> Operates only on '
-    'application-generated synthetic files inside <code>lab_workspace/</code>. '
-    'No real files are touched · no network · fully reversible.</div>',
-    unsafe_allow_html=True)
+st.markdown(HERO_HTML, unsafe_allow_html=True)
+st.markdown(SAFEBAR_HTML, unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------
 # Sidebar: config + live event feed
@@ -129,8 +137,10 @@ with st.sidebar:
     if st.session_state.events_log:
         for t, kind, msg in st.session_state.events_log:
             icon = {"ok": "✅", "warn": "⚠️", "info": "•", "run": "⚙️"}.get(kind, "•")
-            st.markdown(f'<div class="logline">{icon} <b>{t}</b> {msg}</div>',
-                        unsafe_allow_html=True)
+            st.markdown(
+                f'<div style="font-family:ui-monospace,Consolas,monospace;'
+                f'font-size:12px;margin:2px 0;">{icon} <b>{t}</b> {msg}</div>',
+                unsafe_allow_html=True)
     else:
         st.caption("No activity yet — run a step to see events here.")
 
@@ -258,7 +268,7 @@ m6.metric("Failures", rsum.get("failed", 0))
 
 # --------------------------------------------------------------------------
 tabs = st.tabs(["📂 Files & changes", "📊 Charts", "📝 Activity log",
-                "🚨 Security events", "🔔 Encryption notice",
+                "🚨 Security events",
                 "✅ Recovery report", "🖥️ System discovery"])
 
 with tabs[0]:
@@ -318,20 +328,20 @@ with tabs[3]:
     else:
         st.caption("No events yet — run ④ Security events.")
 
-with tabs[4]:
-    notice_text = st.session_state.get("last_notice")
-    if not notice_text:
-        nf = guard.demo_output / "README_RECOVERY_NOTICE.txt"
-        notice_text = nf.read_text(encoding="utf-8") if nf.exists() else None
-    if notice_text:
-        st.warning("This mirrors a ransom note — clearly labelled a simulation, "
-                   "with no payment demand or threat.")
-        st.code(notice_text, language=None)
-        nh = guard.workspace / "notice.html"
-        if nh.exists():
-            st.caption(f"An HTML notice screen is also generated at: {nh}")
-    else:
-        st.caption("No notice yet — run ③ Encrypt.")
+# with tabs[4]:
+#     notice_text = st.session_state.get("last_notice")
+#     if not notice_text:
+#         nf = guard.demo_output / "README_RECOVERY_NOTICE.txt"
+#         notice_text = nf.read_text(encoding="utf-8") if nf.exists() else None
+#     if notice_text:
+#         st.warning("This mirrors a ransom note — clearly labelled a simulation, "
+#                    "with no payment demand or threat.")
+#         st.code(notice_text, language=None)
+#         nh = guard.workspace / "notice.html"
+#         if nh.exists():
+#             st.caption(f"An HTML notice screen is also generated at: {nh}")
+#     else:
+#         st.caption("No notice yet — run ③ Encrypt.")
 
 with tabs[5]:
     if rep:

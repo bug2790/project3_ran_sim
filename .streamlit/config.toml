@@ -1,0 +1,14 @@
+# Pin a predictable light theme so the control panel's colors render
+# consistently (the banners and cards are designed for a light background).
+[theme]
+base = "light"
+primaryColor = "#2563C9"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F7FB"
+textColor = "#1A1A1A"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
